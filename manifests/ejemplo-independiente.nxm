@@ -1,0 +1,16 @@
+# Plantilla: genere package.nxm con tools/make-package.ps1
+[product]
+id = ejemplo.actualizaciones
+name = GestorActualizaciones
+version = 1.0.0
+publisher = Editor de ejemplo
+min_build = 19041
+
+[file]
+source = GestorActualizaciones.exe
+dest = GestorActualizaciones.exe
+sha256 = @SHA256@
+
+[shortcut]
+name = GestorActualizaciones
+target = GestorActualizaciones.exe

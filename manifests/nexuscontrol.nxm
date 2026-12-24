@@ -1,0 +1,21 @@
+# Plantilla: genere package.nxm con tools/make-package.ps1
+[product]
+id = nexuscontrol
+name = NexusControl
+version = 0.5.0
+publisher = spectrum95654
+min_build = 19041
+
+[file]
+source = NexusControl.exe
+dest = NexusControl.exe
+sha256 = @SHA256@
+
+[shortcut]
+name = NexusControl
+target = NexusControl.exe
+
+[autostart]
+name = Resident
+target = NexusControl.exe
+elevated = true

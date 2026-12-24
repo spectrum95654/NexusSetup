@@ -1,0 +1,16 @@
+# Plantilla: genere package.nxm con tools/make-package.ps1
+[product]
+id = predatornative
+name = PredatorNative
+version = 0.6.21
+publisher = spectrum95654
+min_build = 19041
+
+[file]
+source = PredatorNative.exe
+dest = PredatorNative.exe
+sha256 = @SHA256@
+
+[shortcut]
+name = PredatorNative
+target = PredatorNative.exe
