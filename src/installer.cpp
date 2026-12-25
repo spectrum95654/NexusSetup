@@ -20,6 +20,19 @@ constexpr wchar_t uninstall_root[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVers
 
 [[noreturn]] void fail(const std::wstring &why) { throw why; }
 
+#ifdef NEXUS_SETUP_EMBEDDED
+std::string_view embedded(unsigned id) {
+    if (id > 65535) fail(L"Demasiados archivos en el paquete.");
+    const auto module = GetModuleHandleW(nullptr);
+    const auto entry = FindResourceW(module, MAKEINTRESOURCEW(id), RT_RCDATA);
+    const auto handle = entry ? LoadResource(module, entry) : nullptr;
+    const auto bytes = handle ? static_cast<const char *>(LockResource(handle)) : nullptr;
+    const DWORD length = entry ? SizeofResource(module, entry) : 0;
+    if (!bytes || !length) fail(L"Recurso de instalación vacío o ausente.");
+    return {bytes, length};
+}
+#endif
+
 std::string narrow(const std::wstring &w) {
     if (w.empty()) return {};
     const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
@@ -338,6 +351,15 @@ std::wstring widen(const std::string &s) {
 
 bool load_manifest(const fs::path &file, Manifest &m, std::wstring &error) {
     try {
+#ifdef NEXUS_SETUP_EMBEDDED
+        if (file.empty()) {
+            const auto data = embedded(900);
+            std::string why;
+            if (data.size() > 1024 * 1024 || !parse(data, m, why))
+                fail(L"Manifiesto integrado no válido: " + widen(why));
+            return true;
+        }
+#endif
         std::ifstream in(file, std::ios::binary);
         if (!in) fail(L"No se encontró el manifiesto: " + file.wstring());
         std::string text(1024 * 1024 + 1, '\0');
@@ -414,14 +436,27 @@ bool install(const Manifest &m, const fs::path &package_file, std::wstring &erro
         unsigned verified=0;
 
         // Se copia a la carpeta protegida y se verifica la copia, no el origen.
+#ifdef NEXUS_SETUP_EMBEDDED
+        if (!package_file.empty()) fail(L"Se esperaba un paquete integrado.");
+        unsigned resource_id = 1000;
+#else
         const fs::path source_root = package_file.parent_path();
+#endif
         for (const auto &f : m.files) {
             const fs::path dest = root / widen(f.dest);
             const fs::path copy = with_suffix(dest, L".nxnew");
             fs::create_directories(dest.parent_path());
             staged.push_back(copy);
+#ifdef NEXUS_SETUP_EMBEDDED
+            const auto data = embedded(resource_id++);
+            std::ofstream out(copy, std::ios::binary | std::ios::trunc);
+            out.write(data.data(), static_cast<std::streamsize>(data.size()));
+            out.close();
+            if (!out) fail(L"No se pudo extraer: " + widen(f.source));
+#else
             if (!CopyFileW((source_root / widen(f.source)).c_str(), copy.c_str(), FALSE))
                 fail(L"No se pudo copiar: " + widen(f.source));
+#endif
             std::string expected = f.sha256;
             for (char &c : expected) if (c >= 'A' && c <= 'F') c = static_cast<char>(c + 32);
             if (sha256(copy) != expected) fail(L"SHA-256 no coincide: " + widen(f.source));

@@ -31,11 +31,16 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
                 nexus::ui::notify(L"Error", error, true);
             }
         } else {
+#ifdef NEXUS_SETUP_EMBEDDED
+            // An embedded installer never accepts a replacement manifest from disk.
+            const std::filesystem::path package{};
+#else
             wchar_t self[32768]{};
             GetModuleFileNameW(nullptr, self, 32768);
             const std::filesystem::path package =
                 argc > 1 ? std::filesystem::absolute(argv[1])
                          : std::filesystem::path(self).parent_path() / L"package.nxm";
+#endif
             setup::Manifest m;
             if (!setup::load_manifest(package, m, error)) {
                 nexus::ui::notify(L"Error", error, true);
